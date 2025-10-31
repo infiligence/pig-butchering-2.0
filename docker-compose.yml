@@ -1,0 +1,122 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: pb2-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: pb2_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  sbom:
+    build:
+      context: .
+      dockerfile: services/sbom/Dockerfile
+    container_name: pb2-sbom
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/pb2_db?schema=public
+      SBOM_SERVICE_PORT: 3001
+      NODE_ENV: production
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3001/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  honeypots:
+    build:
+      context: .
+      dockerfile: services/honeypots/Dockerfile
+    container_name: pb2-honeypots
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/pb2_db?schema=public
+      HONEYPOTS_SERVICE_PORT: 3002
+      NODE_ENV: production
+    ports:
+      - "3002:3002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3002/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  cpg:
+    build:
+      context: .
+      dockerfile: services/cpg/Dockerfile
+    container_name: pb2-cpg
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/pb2_db?schema=public
+      CPG_SERVICE_PORT: 3003
+      NODE_ENV: production
+    ports:
+      - "3003:3003"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3003/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  pad:
+    build:
+      context: .
+      dockerfile: services/pad/Dockerfile
+    container_name: pb2-pad
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/pb2_db?schema=public
+      PAD_SERVICE_PORT: 3004
+      NODE_ENV: production
+    ports:
+      - "3004:3004"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3004/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    container_name: pb2-web
+    environment:
+      NEXT_PUBLIC_SBOM_URL: http://localhost:3001
+      NEXT_PUBLIC_HONEYPOTS_URL: http://localhost:3002
+      NEXT_PUBLIC_CPG_URL: http://localhost:3003
+      NEXT_PUBLIC_PAD_URL: http://localhost:3004
+      NODE_ENV: production
+    ports:
+      - "3000:3000"
+    depends_on:
+      - sbom
+      - honeypots
+      - cpg
+      - pad
+
+volumes:
+  postgres_data:
+

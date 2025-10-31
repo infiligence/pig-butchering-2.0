@@ -1,0 +1,244 @@
+openapi: 3.0.3
+info:
+  title: AI SBOM Engine API
+  description: Software Bill of Materials service for AI artifacts with trust scoring
+  version: 1.0.0
+  contact:
+    name: Defense Fabric Research Initiative
+servers:
+  - url: http://localhost:3001
+    description: Development server
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  service:
+                    type: string
+                    example: sbom
+                  version:
+                    type: string
+                    example: 1.0.0
+
+  /sbom/attest:
+    post:
+      summary: Submit AI SBOM for artifact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SBOMAttestRequest'
+      responses:
+        '201':
+          description: SBOM created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SBOMResponse'
+        '500':
+          description: Internal server error
+
+  /sbom/{artifactId}:
+    get:
+      summary: Fetch SBOM by artifact ID
+      parameters:
+        - name: artifactId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: SBOM found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SBOMResponse'
+        '404':
+          description: SBOM not found
+
+  /sbom/revalidate:
+    post:
+      summary: Re-score SBOM after alerts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                artifactId:
+                  type: string
+                reason:
+                  type: string
+      responses:
+        '200':
+          description: SBOM revalidated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SBOMResponse'
+
+  /sbom/trust-registry/models:
+    get:
+      summary: List model fingerprints with trust
+      responses:
+        '200':
+          description: List of models
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ModelFingerprint'
+
+  /sbom/policy/evaluate:
+    post:
+      summary: Evaluate CI/CD policy for artifact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PolicyEvaluationRequest'
+      responses:
+        '200':
+          description: Policy decision
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyEvaluationResponse'
+
+components:
+  schemas:
+    SBOMAttestRequest:
+      type: object
+      required:
+        - artifactId
+        - commitSha
+        - modelFingerprint
+        - promptDigest
+        - datasetLineage
+      properties:
+        artifactId:
+          type: string
+        commitSha:
+          type: string
+        modelFingerprint:
+          $ref: '#/components/schemas/ModelFingerprintInput'
+        promptDigest:
+          type: object
+          properties:
+            digestSha256:
+              type: string
+            templateName:
+              type: string
+        datasetLineage:
+          type: object
+          properties:
+            datasetId:
+              type: string
+            version:
+              type: string
+            sourceUrl:
+              type: string
+            hash:
+              type: string
+            slsaLevel:
+              type: integer
+        attestations:
+          type: array
+          items:
+            type: object
+
+    ModelFingerprintInput:
+      type: object
+      properties:
+        modelName:
+          type: string
+        checkpointHash:
+          type: string
+        hyperparamsHash:
+          type: string
+        version:
+          type: string
+        source:
+          type: string
+
+    SBOMResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        artifactId:
+          type: string
+        commitSha:
+          type: string
+        trustScore:
+          type: number
+          format: float
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ModelFingerprint:
+      type: object
+      properties:
+        id:
+          type: string
+        modelName:
+          type: string
+        checkpointHash:
+          type: string
+        version:
+          type: string
+        revoked:
+          type: boolean
+
+    PolicyEvaluationRequest:
+      type: object
+      required:
+        - artifactId
+        - commitSha
+        - cicdRunId
+      properties:
+        artifactId:
+          type: string
+        commitSha:
+          type: string
+        cicdRunId:
+          type: string
+
+    PolicyEvaluationResponse:
+      type: object
+      properties:
+        decision:
+          type: string
+          enum: [allow, deny, quarantine]
+        reason:
+          type: string
+        evidenceRefs:
+          type: array
+          items:
+            type: object
+        trustScore:
+          type: number
+        timestamp:
+          type: string
+          format: date-time
+

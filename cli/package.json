@@ -1,0 +1,26 @@
+{
+  "name": "pb2-cli",
+  "version": "1.0.0",
+  "bin": {
+    "pb2": "./dist/index.js"
+  },
+  "scripts": {
+    "dev": "tsx src/index.ts",
+    "build": "tsc",
+    "demo": "tsx src/index.ts seed:attack",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@pb2/sdk": "workspace:*",
+    "@prisma/client": "^5.7.1",
+    "chalk": "^4.1.2",
+    "commander": "^11.1.0",
+    "ora": "^5.4.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "tsx": "^4.7.0",
+    "typescript": "^5.3.3"
+  }
+}
+

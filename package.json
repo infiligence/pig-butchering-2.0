@@ -1,0 +1,23 @@
+{
+  "name": "pig-butchering-2.0",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Reference implementation of AI security defense fabric against supply chain poisoning",
+  "scripts": {
+    "dev": "concurrently \"pnpm --filter sbom-service dev\" \"pnpm --filter honeypots-service dev\" \"pnpm --filter cpg-service dev\" \"pnpm --filter pad-service dev\" \"pnpm --filter web dev\"",
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "demo": "pnpm --filter cli demo",
+    "db:setup": "pnpm --filter @pb2/db db:setup",
+    "clean": "pnpm -r clean && rm -rf node_modules"
+  },
+  "keywords": ["ai", "security", "sbom", "supply-chain", "devsecops"],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "concurrently": "^8.2.2",
+    "typescript": "^5.3.3"
+  }
+}
+

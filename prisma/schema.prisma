@@ -1,0 +1,165 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model ModelFingerprint {
+  id              String   @id @default(uuid())
+  modelName       String   @map("model_name")
+  checkpointHash  String   @map("checkpoint_hash")
+  hyperparamsHash String   @map("hyperparams_hash")
+  version         String
+  source          String
+  revoked         Boolean  @default(false)
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  sboms     SBOM[]
+  telemetry HoneypotTelemetry[]
+
+  @@index([modelName])
+  @@index([checkpointHash])
+  @@map("model_fingerprints")
+}
+
+model PromptDigest {
+  id           String   @id @default(uuid())
+  digestSha256 String   @unique @map("digest_sha256")
+  templateName String   @map("template_name")
+  timestamp    DateTime @default(now())
+
+  sboms SBOM[]
+
+  @@index([digestSha256])
+  @@map("prompt_digests")
+}
+
+model DatasetLineage {
+  id        String   @id @default(uuid())
+  datasetId String   @unique @map("dataset_id")
+  version   String
+  sourceUrl String   @map("source_url")
+  hash      String
+  slsaLevel Int      @map("slsa_level")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  sboms SBOM[]
+
+  @@index([datasetId])
+  @@map("dataset_lineages")
+}
+
+model SBOM {
+  id                 String   @id @default(uuid())
+  artifactId         String   @unique @map("artifact_id")
+  commitSha          String   @map("commit_sha")
+  modelFingerprintId String   @map("model_fingerprint_id")
+  promptDigestId     String   @map("prompt_digest_id")
+  datasetLineageId   String   @map("dataset_lineage_id")
+  attestations       Json     @default("[]")
+  trustScore         Float    @default(0.5) @map("trust_score")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  modelFingerprint ModelFingerprint @relation(fields: [modelFingerprintId], references: [id])
+  promptDigest     PromptDigest     @relation(fields: [promptDigestId], references: [id])
+  datasetLineage   DatasetLineage   @relation(fields: [datasetLineageId], references: [id])
+
+  policyDecisions PolicyDecision[]
+
+  @@index([artifactId])
+  @@index([commitSha])
+  @@index([trustScore])
+  @@map("sboms")
+}
+
+model HoneypotTelemetry {
+  id                 String   @id @default(uuid())
+  wmId               String   @map("wm_id")
+  modelFingerprintId String   @map("model_fingerprint_id")
+  echoProbability    Float    @map("echo_probability")
+  evidence           Json
+  detectedAt         DateTime @default(now()) @map("detected_at")
+
+  modelFingerprint ModelFingerprint @relation(fields: [modelFingerprintId], references: [id])
+
+  @@index([wmId])
+  @@index([modelFingerprintId])
+  @@index([echoProbability])
+  @@map("honeypot_telemetry")
+}
+
+model CPGNode {
+  id           String   @id @default(uuid())
+  type         String
+  fingerprint  String
+  metadata     Json     @default("{}")
+  trustScore   Float    @default(0.5) @map("trust_score")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  edgesFrom CPGEdge[] @relation("EdgeFrom")
+  edgesTo   CPGEdge[] @relation("EdgeTo")
+
+  @@index([fingerprint])
+  @@index([type])
+  @@index([trustScore])
+  @@map("cpg_nodes")
+}
+
+model CPGEdge {
+  id         String   @id @default(uuid())
+  fromId     String   @map("from_id")
+  toId       String   @map("to_id")
+  relation   String
+  weight     Float    @default(1.0)
+  trustScore Float    @default(0.5) @map("trust_score")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  fromNode CPGNode @relation("EdgeFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  toNode   CPGNode @relation("EdgeTo", fields: [toId], references: [id], onDelete: Cascade)
+
+  @@index([fromId])
+  @@index([toId])
+  @@index([trustScore])
+  @@map("cpg_edges")
+}
+
+model PADEvent {
+  id                  String   @id @default(uuid())
+  devId               String   @map("dev_id")
+  snippetFingerprint  String   @map("snippet_fingerprint")
+  embeddingDrift      Float    @map("embedding_drift")
+  prdScore            Float    @map("prd_score")
+  behavioralFeatures  Json     @map("behavioral_features")
+  riskBucket          String   @map("risk_bucket") // benign, suspicious, exploit
+  createdAt           DateTime @default(now()) @map("created_at")
+
+  @@index([snippetFingerprint])
+  @@index([riskBucket])
+  @@index([prdScore])
+  @@map("pad_events")
+}
+
+model PolicyDecision {
+  id           String   @id @default(uuid())
+  cicdRunId    String   @map("cicd_run_id")
+  artifactId   String   @map("artifact_id")
+  decision     String   // allow, deny, quarantine
+  reason       String
+  evidenceRefs Json     @map("evidence_refs")
+  timestamp    DateTime @default(now())
+
+  sbom SBOM @relation(fields: [artifactId], references: [artifactId])
+
+  @@index([cicdRunId])
+  @@index([artifactId])
+  @@index([decision])
+  @@map("policy_decisions")
+}
+
